@@ -25,7 +25,7 @@ test_that("prediction-grid methods do not partially match the observed method", 
     expect_warning(a <- predict(fit, nd, block = TRUE, se.fit = TRUE, local = settings), NA)
     selected <- calls
     calls <- list()
-    settings$method <- "covariance"
+    settings$method <- "subset"
     set.seed(2)
     expect_warning(b <- predict(fit, nd, block = TRUE, se.fit = TRUE, local = settings), NA)
     expect_equal(a, b, tolerance = 0)
@@ -164,9 +164,11 @@ test_that("chunked accumulation is independent of the chunk size", {
     expect_equal(alt$c0, base$c0, tolerance = 1e-11)
     expect_equal(alt$s0, base$s0, tolerance = 1e-11)
   }
+  expect_equal(spmodel:::get_block_quantities(m, gd, nodes = nodes, chunk = NULL), base, tolerance = 1e-11)
 })
 
 test_that("method_new = 'basis' keeps the block point prediction exact", {
+  skip_if_not_installed("spsurvey")
   m <- bp_model(400, de = 0.8, ie = 0.2, range = 0.15, formula = z ~ x)
   gd <- bp_grid(5000)
   ex <- predict(m, gd, block = TRUE, se.fit = TRUE, local = FALSE)
@@ -194,6 +196,7 @@ test_that("size_new >= nrow(newdata) reproduces the exact standard error", {
 })
 
 test_that("check s0 (method_new = 'basis') is accurate", {
+  skip_if_not_installed("spsurvey")
   gd <- bp_grid(5000)
   for (rng in c(0.15, 0.40)) {
     m <- bp_model(180, de = 0.8, ie = 0.2, range = rng, formula = z ~ x)
@@ -208,6 +211,7 @@ test_that("check s0 (method_new = 'basis') is accurate", {
 })
 
 test_that("method_new = 'subset' uses the node covariance and full-grid nugget", {
+  skip_if_not_installed("spsurvey")
   gd <- bp_grid(6000, lims = c(0.1, 0.4)) # sub-region block
   m <- bp_model(220, de = 0.8, ie = 0.2, range = 0.15, formula = z ~ x)
   ex <- predict(m, gd, block = TRUE, se.fit = TRUE, local = FALSE)
@@ -215,7 +219,7 @@ test_that("method_new = 'subset' uses the node covariance and full-grid nugget",
   sm <- predict(m, gd, block = TRUE, se.fit = TRUE, local = list(method = "all", method_new = "subset", size_new = 2000, ordering = "grts"))
   expect_equal(sm$fit, ex$fit, tolerance = 5e-3) # small block-mean error
   set.seed(4)
-  nodes <- gd[get_decorrelate_order("grts", gd$xco, gd$yco)$order[seq_len(2000)], ]
+  nodes <- gd[get_block_spread_index("grts", gd$xco, gd$yco, 2000), ]
   c0 <- colMeans(covmatrix(m, nodes, cov_type = "pred.obs"))
   ie <- spcov_ie_stabilized(coef(m, "spcov"), m$diagtol)
   s0 <- mean(covmatrix(m, nodes, cov_type = "pred.pred")) + ie * (1 / nrow(gd) - 1 / nrow(nodes))
@@ -226,6 +230,7 @@ test_that("method_new = 'subset' uses the node covariance and full-grid nugget",
 })
 
 test_that("the unset-local auto-flag fires per side, only for interval none/prediction", {
+  skip_if_not_installed("spsurvey")
   m <- bp_model(250, de = 0.8, ie = 0.2, range = 0.15)
 
   # small grid, small model: no approximation, no message
@@ -236,12 +241,15 @@ test_that("the unset-local auto-flag fires per side, only for interval none/pred
 
   # large grid: message names the prediction side, fit stays exact
   gd_big <- bp_grid(10200)
+  set.seed(34)
   expect_message(
     p_big <- predict(m, gd_big, block = TRUE, se.fit = TRUE),
     "number of prediction locations in newdata exceeds 10,000"
   )
-  fit_exact_big <- predict(m, gd_big, block = TRUE, se.fit = TRUE, local = FALSE)$fit
-  expect_equal(predict(m, gd_big, block = TRUE, local = FALSE)[1], p_big$fit, tolerance = 1e-8)
+  set.seed(34)
+  explicit <- predict(m, gd_big, block = TRUE, se.fit = TRUE,
+    local = list(method = "all", method_new = "subset", size_new = 4000))
+  expect_equal(explicit, p_big, tolerance = 1e-8)
 
   # confidence intervals use neither c0 nor s0 -> never flaged
   expect_no_message(predict(m, gd_big, block = TRUE, interval = "confidence"))
@@ -260,6 +268,7 @@ test_that("the unset-local auto-flag fires per side, only for interval none/pred
 })
 
 test_that("block ordering checks: determinism, seeding, validation, coincident coords", {
+  skip_if_not_installed("spsurvey")
   m <- bp_model(200, de = 0.8, ie = 0.2, range = 0.2)
   gd <- bp_grid(3000)
   cfg <- function(ord) list(method = "all", method_new = "basis", size_new = 800, ordering = ord)
@@ -299,6 +308,7 @@ test_that("block ordering checks: determinism, seeding, validation, coincident c
 })
 
 test_that("block node ordering uses the anisotropy-transformed coordinates", {
+  skip_if_not_installed("spsurvey")
   set.seed(7)
   n_obs <- 250
   d <- data.frame(xco = runif(n_obs), yco = runif(n_obs))
@@ -432,10 +442,11 @@ test_that("block subset positions follow fitted and stored sf rows", {
 })
 
 test_that("explicit grid nodes replace selection with the shipped method defaults", {
+  skip_if_not_installed("spsurvey")
   fit <- bp_model(35, de = .8, ie = .2, range = .3)
   nd <- bp_grid(20)
   set.seed(80)
-  nodes <- get_decorrelate_order("grts", nd$xco, nd$yco)$order[1:4]
+  nodes <- get_block_spread_index("grts", nd$xco, nd$yco, 4)
   for (method_new in c("basis", "subset")) {
     set.seed(80)
     expected <- predict(fit, nd, block = TRUE, se.fit = TRUE,
@@ -487,4 +498,134 @@ test_that("subset covariance preserves anisotropy and the nugget floor", {
         tolerance = 1e-12)
     }
   }
+})
+
+test_that("spread and hybrid selections match explicit observed rows", {
+  fit <- bp_model(40, de = .8, ie = .2, range = .3)
+  grid <- bp_grid(25)
+  for (size in c(1L, 7L, 40L, 50L)) {
+    for (method in c("subset", "hybrid")) {
+      set.seed(90)
+      if (size >= fit$n) {
+        keep <- seq_len(fit$n)
+      } else if (method == "subset") {
+        keep <- get_block_spread_index("random", fit$obdata$xco, fit$obdata$yco, size)
+      } else {
+        c0 <- get_block_quantities(fit, grid, seq_len(nrow(grid)))$c0
+        near <- order(abs(c0), decreasing = TRUE)[seq_len(floor(size / 2))]
+        rest <- setdiff(seq_len(fit$n), near)
+        keep <- c(near, rest[get_block_spread_index("random",
+          fit$obdata$xco[rest], fit$obdata$yco[rest], size - length(near))])
+      }
+      set.seed(90)
+      got <- predict(fit, grid, block = TRUE, se.fit = TRUE,
+        local = list(method = method, size = size, size_new = Inf, ordering = "random"))
+      expected <- predict(fit, grid, block = TRUE, se.fit = TRUE,
+        local = list(method = "all", index = keep, size_new = Inf))
+      expect_equal(got, expected, tolerance = 1e-10)
+    }
+  }
+})
+
+test_that("block prediction handles single-level character groups", {
+  set.seed(91)
+  d <- data.frame(x = runif(30), y = runif(30), z = rnorm(30),
+    group = rep(letters[1:3], each = 10))
+  nd <- d[11:15, ]
+  for (kind in c("random", "partition", "both")) {
+    random <- if (kind %in% c("random", "both")) ~group else NULL
+    partition <- if (kind %in% c("partition", "both")) ~group else NULL
+    fit <- splm(z ~ 1, d, xcoord = x, ycoord = y, random = random,
+      partition_factor = partition,
+      randcov_initial = if (!is.null(random)) randcov_initial(group = .3, known = "given") else NULL,
+      spcov_initial = spcov_initial("exponential", de = .8, ie = .2, range = .3, known = "given"))
+    factor_fit <- fit
+    factor_fit$obdata$group <- factor(fit$obdata$group)
+    factor_nd <- nd
+    factor_nd$group <- factor(nd$group, levels = levels(factor_fit$obdata$group))
+    for (local in list(FALSE, list(index = 11:12, index_new = 1:2),
+                       list(method = "covariance", size = 2, size_new = Inf))) {
+      got <- predict(fit, nd, block = TRUE, se.fit = TRUE, local = local)
+      expected <- predict(factor_fit, factor_nd, block = TRUE, se.fit = TRUE, local = local)
+      expect_equal(got, expected, tolerance = 1e-10)
+    }
+  }
+})
+
+test_that("crossed and nested single-level blocks match factor groups", {
+  set.seed(92)
+  d <- data.frame(x = runif(60), y = runif(60), z = rnorm(60),
+    g = rep(letters[1:3], each = 20), h = rep(c("u", "v"), 30))
+  grid <- d[which(d$g == "a" & d$h == "u")[1:4], ]
+  controls <- list(FALSE, list(index = which(d$g == "a" & d$h == "u")[1:3], size_new = Inf),
+    list(method = "covariance", size = 3, size_new = Inf))
+  for (random in list(~ (1 | g:h), ~ (1 | g/h))) {
+    fit <- splm(z ~ 1, d, xcoord = x, ycoord = y, random = random,
+      spcov_initial = spcov_initial("exponential", de = .8, ie = .2, range = .3, known = "given"))
+    factor_fit <- fit
+    factor_fit$obdata$g <- factor(d$g)
+    factor_fit$obdata$h <- factor(d$h)
+    factor_grid <- grid
+    factor_grid$g <- factor(grid$g, levels = levels(factor_fit$obdata$g))
+    factor_grid$h <- factor(grid$h, levels = levels(factor_fit$obdata$h))
+    for (local in controls) {
+      expect_equal(predict(fit, grid, block = TRUE, se.fit = TRUE, local = local),
+        predict(factor_fit, factor_grid, block = TRUE, se.fit = TRUE, local = local), tolerance = 1e-10)
+    }
+    expect_equal(predict(fit, d[1:6, ], se.fit = TRUE),
+      predict(factor_fit, transform(d[1:6, ], g = factor(g, levels = levels(factor_fit$obdata$g)),
+        h = factor(h, levels = levels(factor_fit$obdata$h))), se.fit = TRUE), tolerance = 1e-12)
+  }
+})
+
+test_that("direct grouping labels match model matrix names", {
+  d <- data.frame(g = rep(c("a", "b", "c"), 4), h = rep(c("q", "r"), 6),
+    f = factor(rep(c("u", "v"), 6), levels = c("u", "v", "w")))
+  for (form in list(~g - 1, ~g:h - 1, ~h:g - 1, ~f - 1, ~g:f - 1, ~as.factor(h) - 1)) {
+    matrix <- model.matrix(form, d)
+    expected <- colnames(matrix)[max.col(matrix)]
+    expect_identical(model_matrix_group_labels(form, d), expected)
+  }
+  expect_identical(model_matrix_group_labels(~g:h - 1,
+    data.frame(g = c("a", NA), h = c("q", "r")), na_pass = TRUE), c("ga:hq", NA_character_))
+})
+
+test_that("block selection requires spsurvey only when needed", {
+  fit <- bp_model(30, de = .8, ie = .2, range = .3)
+  grid <- bp_grid(20)
+  testthat::local_mocked_bindings(has_spsurvey = function() FALSE, .package = "spmodel")
+  expect_error(predict(fit, grid, block = TRUE, local = list(size = 5)), "local\\$index")
+  expect_error(predict(fit, grid, block = TRUE,
+    local = list(method = "all", size_new = 5)), "local\\$index_new")
+  expect_no_error(predict(fit, grid, block = TRUE, local = TRUE))
+  expect_no_error(predict(fit, grid, block = TRUE,
+    local = list(index = 1:5, index_new = 1:5)))
+  expect_no_error(predict(fit, grid, block = TRUE,
+    local = list(size = 5, size_new = 5, ordering = "random")))
+  expect_no_error(predict(fit, grid, block = TRUE, type = "terms", local = list(size = 5)))
+  expect_no_error(predict(fit, grid, block = TRUE, interval = "confidence", local = list(size = 5)))
+})
+
+test_that("GRTS handles degenerate coordinate layouts", {
+  skip_if_not_installed("spsurvey")
+  for (x in list(1:30, rep(1, 30), rep(1:10, 3))) {
+    set.seed(12)
+    index <- get_block_spread_index("grts", x, rep(0, 30), 10)
+    expect_length(unique(index), 10)
+    expect_true(all(index %in% 1:30))
+  }
+})
+
+test_that("coordinate-free subsets use reproducible random selection", {
+  set.seed(13)
+  d <- data.frame(z = rnorm(40), group = rep(letters[1:2], each = 20))
+  fit <- splm(z ~ 1, d, spcov_type = "ie")
+  nd <- data.frame(z = rep(NA_real_, 20))
+  set.seed(14)
+  a <- predict(fit, nd, block = TRUE, se.fit = TRUE,
+    local = list(size = 10, size_new = 8, ordering = "grts"))
+  set.seed(14)
+  b <- predict(fit, nd, block = TRUE, se.fit = TRUE,
+    local = list(size = 10, size_new = 8, ordering = "random"))
+  expect_identical(a, b)
 })

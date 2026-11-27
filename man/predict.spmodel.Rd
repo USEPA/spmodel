@@ -259,22 +259,26 @@ If \code{block} is \code{TRUE}, \code{local} controls two separate big
 data approximations, one for the observed data and one for the prediction
 grid (\code{newdata}):
 \itemize{
-\item \code{method} and \code{size} act on the observed data exactly as
-when \code{block} is \code{FALSE} (\code{method} takes \code{"all"},
-\code{"covariance"}, or \code{"distance"}); the default \code{method}
-is \code{"covariance"} with \code{size} \code{4000}. This default
-\code{size} is much larger than when \code{block} is \code{FALSE}
-because block prediction averages covariances and explanatory
-variables before prediction.
+\item \code{method} selects observed rows using \code{"all"},
+\code{"covariance"}, \code{"distance"}, \code{"subset"}, or
+\code{"hybrid"}.
+\code{"all"} keeps all observed rows, \code{"covariance"} and \code{"distance"}
+keep \code{size} observed rows with the highest absolute average covariance
+or lowest average distance, respectively, \code{"subset"}
+keeps \code{size} observed rows spread by \code{ordering}, and
+\code{"hybrid"} keeps approximately \code{size/2} rows from \code{"covariance"}
+and \code{size/2} rows from \code{"subset"}.
+The default is \code{"subset"} with \code{size = 4000}.
 \item \code{method_new} controls the big data prediction grid density.
-\code{method_new = "basis"} (the default)
+\code{method_new = "basis"}
 approximates the block variance using a basis of
-\code{size_new} well-spread grid nodes. \code{method_new = "subset"}
-approximates the block mean and variance by subsampling \code{newdata}
-so that its size is only \code{size_new}. The default \code{size_new}
-is \code{4000}.
-\item \code{ordering} chooses the \code{size_new} nodes from
-\code{newdata} and takes the same values as the \code{ordering}
+\code{size_new} grid rows spread by \code{ordering}. \code{method_new = "subset"}
+approximates covariance by keeping only \code{size_new} grid rows spread by \code{ordering}.
+The default is \code{"subset"} with \code{size_new = 4000}.
+\item \code{ordering} controls how spread subsets are selected for \code{method = "subset"},
+\code{method = "hybrid"}, \code{method_new = "basis"},
+and \code{method_new = "subset"}. It takes the
+same values as the \code{ordering}
 argument of \code{\link{sprnorm}()}/\code{\link{conditional}()} with
 \code{local = TRUE} (\code{"maxmin"}, \code{"grts"},
 \code{"random"}, \code{"none"}, \code{"middleout"},
@@ -282,10 +286,10 @@ argument of \code{\link{sprnorm}()}/\code{\link{conditional}()} with
 \code{"grts"}.
 \item \code{index} specifies the observed rows in \code{object$obdata}
 used for block prediction. When \code{index} is specified,
-\code{size} is ignored.
+\code{size} and \code{ordering} (for the observed data) are ignored.
 \item \code{index_new} specifies the rows in \code{newdata}
 used for block prediction. When \code{index_new} is specified,
-\code{size_new} and \code{ordering} are ignored.
+\code{size_new} and \code{ordering} (for the grid) are ignored.
 \item \code{parallel} and \code{ncores} parallelize
 the variance calculation when \code{method_new = "basis"}.
 }
@@ -293,7 +297,7 @@ When \code{local} is a list, at least one list element must be provided to
 initialize default arguments for the other list elements.
 If \code{local} is \code{TRUE}, defaults for \code{local} are chosen such
 that \code{local} is transformed into
-\code{list(method = "covariance", size = 4000, method_new = "basis",
+\code{list(method = "subset", size = 4000, method_new = "subset",
   size_new = 4000, ordering = "grts")}.}
 
 \item{terms}{If \code{type} is \code{"terms"}, the type of terms to be returned,

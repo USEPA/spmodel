@@ -9,13 +9,9 @@
 #'   than error or drop the row); if \code{FALSE}, use the default \code{na.action}
 #'   (for data/obdata-side calls, matching existing behavior there)
 #'
-#' @details \code{model.matrix()} one-hot encodes the (possibly multi-variable)
-#'   grouping formula into dummy columns named with its own "varname + level"
-#'   convention; for each row, \code{which()} finds the single column that's 1,
-#'   and its column name becomes that row's group label. This is the single
-#'   source of truth for that naming convention on the \code{model.matrix()}
-#'   side -- used both for random effect grouping variables and the partition
-#'   factor, at both fitting/observed-data time and newdata/prediction time.
+#' @details Factor and character groups use the "varname + level" convention
+#'   of \code{model.matrix()}, joined by colons for interactions. Other column
+#'   types use \code{model.matrix()} directly.
 #'
 #' @return A character vector, one group label per row of \code{data}
 #'
@@ -27,6 +23,11 @@ model_matrix_group_labels <- function(reform, data, xlev = NULL, na_pass = FALSE
     model.frame(reform, data)
   } else {
     model.frame(reform, data, xlev = xlev)
+  }
+  if (ncol(mf) > 0L && all(vapply(mf, function(x) is.factor(x) || is.character(x), logical(1)))) {
+    labels <- do.call(paste, c(Map(function(v, x) paste0(v, as.character(x)), names(mf), mf), sep = ":"))
+    labels[!complete.cases(mf)] <- NA_character_
+    return(labels)
   }
   mx <- model.matrix(reform, mf)
   names_mx <- colnames(mx)

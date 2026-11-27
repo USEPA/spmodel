@@ -79,12 +79,12 @@ get_randcov_vectors <- function(randcov_name, randcov_params, data, newdata, ran
   if (is.null(term)) {
     reform_bar2 <- reformulate(bar_split[[2]], intercept = FALSE)
     Z_index_data_mf <- model.frame(reform_bar2, data)
-    group_label <- model_matrix_group_labels(reform_bar2, data)
     xlev <- .getXlevels(terms(Z_index_data_mf), Z_index_data_mf)
     xlev_full <- .getXlevels(terms(Z_index_data_mf), rbind(Z_index_data_mf, model.frame(reform_bar2, newdata)))
     if (!identical(xlev, xlev_full)) {
       xlev <- xlev_full
     }
+    group_label <- model_matrix_group_labels(reform_bar2, data, xlev = xlev)
     # computed fresh here (once per call) when no cached context is passed in
     level_index_map <- split(seq_along(group_label), group_label)
     if (bar_split[[1]] != "1") {

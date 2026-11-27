@@ -31,12 +31,12 @@ partition_vector <- function(partition_factor, data, newdata, reform_bar2 = NULL
   if (is.null(partition_index_data)) {
     p_index_data_mf <- model.frame(reform_bar2, data)
     p_index_data_terms <- terms(p_index_data_mf)
-    group_label <- model_matrix_group_labels(reform_bar2, data)
     xlev <- .getXlevels(p_index_data_terms, p_index_data_mf)
     xlev_full <- .getXlevels(p_index_data_terms, rbind(p_index_data_mf, model.frame(reform_bar2, newdata)))
     if (!identical(xlev, xlev_full)) {
       xlev <- xlev_full
     }
+    group_label <- model_matrix_group_labels(reform_bar2, data, xlev = xlev)
     # computed fresh here (once per call) when no cached context is passed in
     level_index_map <- split(seq_along(group_label), group_label)
   } else {

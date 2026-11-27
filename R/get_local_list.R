@@ -220,16 +220,18 @@ get_local_list_prediction <- function(local) {
 #' prediction-grid side (\code{method_new}/\code{size_new}/\code{ordering})
 #' are separate big-data decisions:
 #' \itemize{
-#'   \item \code{method_new = "basis"} (the default): the block point
-#'     prediction (\code{x0}, \code{c0}) is computed exactly (via chunking
+#'   \item \code{method_new = "basis"}: the block point
+#'     prediction (\code{x0}, \code{c0}) is computed exactly for the selected observed rows (via chunking
 #'     for computational efficiency); only the block variance \code{s0} (which feeds the
 #'     standard error) is approximated from a quadrature approach to solving the 
 #'     block prediction interval using \code{size_new} well-spread grid (basis) nodes.
-#'   \item \code{method_new = "subset"}: \code{x0}/\code{c0}/\code{s0} are all
-#'     computed using a subset of \code{newdata} the size of \code{size_new}.
+#'   \item \code{method_new = "subset"} (the default): \code{c0} and \code{s0}
+#'     use grid nodes while the trend and offsets use the entire grid.
 #' }
-#' \code{ordering} (how the \code{size_new} nodes are drawn from the grid)
-#' reuses \code{get_decorrelate_order()}; defaults to \code{"grts"} in \code{predict_block_splm()}.
+#' \code{ordering} controls spread selection on both sides and defaults to
+#' \code{"grts"}. Observed-side methods include \code{"subset"} and
+#' \code{"hybrid"} as well as \code{"all"}, \code{"covariance"}, and
+#' \code{"distance"}; the default is \code{"subset"}.
 #'
 #' @param local The user-supplied \code{local} argument (logical or list)
 #'
@@ -243,7 +245,7 @@ get_local_list_prediction <- function(local) {
 get_local_list_prediction_block <- function(local) {
   if (is.logical(local)) {
     if (local) {
-      local <- list(method = "covariance", size = 4000, method_new = "basis", size_new = 4000, ordering = "grts")
+      local <- list(method = "subset", size = 4000, method_new = "subset", size_new = 4000, ordering = "grts")
     } else {
       # exact: no observed-side subsetting, and every block point is an s0
       # node (size_new = Inf -> get_block_quantities() runs with nodes = 1:G)
@@ -255,8 +257,8 @@ get_local_list_prediction_block <- function(local) {
 
   # errors
   if ("method" %in% names_local) {
-    if (!local$method %in% c("all", "covariance", "distance")) {
-      stop("Invalid local method. Local method must be \"all\", \"covariance\", or \"distance\".", call. = FALSE)
+    if (!local$method %in% c("all", "covariance", "distance", "subset", "hybrid")) {
+      stop("Invalid local method. Choose \"all\", \"covariance\", \"distance\", \"subset\", or \"hybrid\".", call. = FALSE)
     }
   }
 
@@ -275,6 +277,13 @@ get_local_list_prediction_block <- function(local) {
     }
   }
 
+  if ("size" %in% names_local) {
+    if (!is.numeric(local$size) || length(local$size) != 1 || is.na(local$size) || local$size < 1) {
+      stop("local$size must be a single positive number.", call. = FALSE)
+    }
+    if (is.finite(local$size)) local$size <- as.integer(local$size)
+  }
+
   if ("ordering" %in% names_local) {
     if (!local$ordering %in% c("middleout", "outsidein", "coordinate", "maxmin", "grts", "random", "none")) {
       stop("local$ordering must be \"maxmin\", \"middleout\", \"outsidein\", \"coordinate\", \"grts\", \"random\", or \"none\".", call. = FALSE)
@@ -283,23 +292,22 @@ get_local_list_prediction_block <- function(local) {
 
 
   if (!"method" %in% names_local) {
-    local$method <- "covariance"
+    local$method <- "subset"
   }
 
-  if (local$method %in% c("distance", "covariance") && !"size" %in% names_local) {
+  if (local$method %in% c("distance", "covariance", "subset", "hybrid") && !"size" %in% names_local) {
     local$size <- 4000
   }
 
   if (!"method_new" %in% names_local) {
-    local$method_new <- "basis"
+    local$method_new <- "subset"
   }
 
   if (!"size_new" %in% names_local) {
     local$size_new <- 4000L
   }
 
-  # local$ordering is deliberately not defaulted here: predict_block_splm()
-  # defaults to "grts" which uses newdata coordinates
+  if (!"ordering" %in% names_local) local$ordering <- "grts"
 
   if (!"parallel" %in% names_local) {
     local$parallel <- FALSE

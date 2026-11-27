@@ -167,9 +167,9 @@ predict_block_splm <- function(object, newdata, se.fit, scale, df, interval, lev
       approx_pred <- NROW(newdata) > 10000
       if (approx_obs || approx_pred) {
         local <- list(
-          method = if (approx_obs) "covariance" else "all",
+          method = if (approx_obs) "subset" else "all",
           size = 4000,
-          method_new = "basis",
+          method_new = "subset",
           size_new = if (approx_pred) 4000L else Inf,
           ordering = "grts"
         )
@@ -202,36 +202,33 @@ predict_block_splm <- function(object, newdata, se.fit, scale, df, interval, lev
     G <- NROW(newdata)
     keep <- get_block_index(local[["index"]], NROW(object$obdata), "index")
     nodes <- get_block_index(local[["index_new"]], G, "index_new")
+    ordering <- if (object$dim_coords == 0) "random" else local$ordering
+    n <- NROW(object$obdata)
+    if (is.null(keep) && local$method == "subset") {
+      keep <- get_block_spread_index(ordering, obdata[[xcoord]], obdata[[ycoord]], local$size, "index")
+    }
+    c0_kept <- !is.null(keep)
+    object_cross <- object
+    if (!is.null(keep)) object_cross$obdata <- object$obdata[keep, , drop = FALSE]
     m <- if (is.null(nodes)) local$size_new else length(nodes)
     if (m >= G) {
       # Every row is a node with local = FALSE, size_new >= G, or a full
       # index_new selection. The grid quantities c0, x0, and s0 are exact.
-      bq <- get_block_quantities(object, newdata,
+      bq <- get_block_quantities(object_cross, newdata,
         nodes = seq_len(G),
         parallel = local$parallel, ncores = local$ncores
       )
       c0 <- bq$c0
       s0 <- bq$s0
     } else {
-      # Use index_new if supplied. Otherwise take the first size_new rows in
-      # grid order without coordinates, or in get_decorrelate_order() order
-      # on transformed coordinates (default "grts").
+      # Use index_new if supplied; otherwise select nodes by ordering (random without coordinates).
       if (is.null(nodes)) {
-        if (object$dim_coords == 0) {
-          nodes <- seq_len(m)
-        } else {
-          block_ordering <- local$ordering
-          if (is.null(block_ordering)) {
-            block_ordering <- "grts"
-          }
-          block_ord <- get_decorrelate_order(block_ordering, newdata[[xcoord]], newdata[[ycoord]])$order
-          nodes <- block_ord[seq_len(m)]
-        }
+        nodes <- get_block_spread_index(ordering, newdata[[xcoord]], newdata[[ycoord]], m, "index_new")
       }
 
       if (identical(local$method_new, "subset")) {
         # Keep the signal on the nodes and reweight only the independent error.
-        bq <- get_block_quantities(object, newdata[nodes, , drop = FALSE],
+        bq <- get_block_quantities(object_cross, newdata[nodes, , drop = FALSE],
           nodes = seq_len(m),
           parallel = local$parallel, ncores = local$ncores
         )
@@ -242,7 +239,7 @@ predict_block_splm <- function(object, newdata, se.fit, scale, df, interval, lev
         # method_new = "basis": c0 (and x0) exact by parallelized (i.e., chunked) accumulation; s0
         # h(s) averaged exactly over every
         # block point, its outer average taken over the size_new nodes
-        bq <- get_block_quantities(object, newdata,
+        bq <- get_block_quantities(object_cross, newdata,
           nodes = nodes,
           parallel = local$parallel, ncores = local$ncores
         )
@@ -256,12 +253,8 @@ predict_block_splm <- function(object, newdata, se.fit, scale, df, interval, lev
       Sig <- covmatrix(object)
       cov_lowchol <- t(Matrix::chol(Matrix::forceSymmetric(Sig)))
     } else {
-      # restrict to the local$size observed sites closest (on average) to the
-      # block, either by average distance or by average covariance with the
-      # block, mirroring the point-prediction neighbor search in
-      # get_pred_splm() but ranking against the whole block instead of a
-      # single new location
-      n <- length(c0)
+      # Select observed rows by index, spread, distance, covariance, or hybrid.
+      n <- NROW(object$obdata)
       if (is.null(keep) && local$method == "distance") {
         columns <- split(seq_len(n), ceiling(seq_len(n) / 1000L))
         mean_distances <- unlist(lapply(columns, function(cols) {
@@ -271,11 +264,21 @@ predict_block_splm <- function(object, newdata, se.fit, scale, df, interval, lev
       } else if (is.null(keep) && local$method == "covariance") {
         # use abs() here for negative covariance types
         keep <- order(abs(as.numeric(c0)))[seq(from = n, to = max(1, n - local$size + 1))]
+      } else if (is.null(keep) && local$method == "hybrid") {
+        if (n <= local$size) {
+          keep <- seq_len(n)
+        } else {
+          near <- order(abs(c0), decreasing = TRUE)[seq_len(floor(local$size / 2))]
+          rest <- setdiff(seq_len(n), near)
+          spread <- get_block_spread_index(ordering, obdata[[xcoord]][rest], obdata[[ycoord]][rest],
+            local$size - length(near), "index")
+          keep <- c(near, rest[spread])
+        }
       }
       object_keep <- object
       object_keep$obdata <- object$obdata[keep, , drop = FALSE]
       Sig_keep <- covmatrix(object_keep)
-      c0 <- c0[keep]
+      if (!c0_kept) c0 <- c0[keep]
       Xmat <- Xmat[keep, , drop = FALSE]
       y <- y[keep] # already offset-free (see above)
       cov_lowchol <- t(Matrix::chol(Matrix::forceSymmetric(Sig_keep)))
@@ -350,6 +353,26 @@ predict_block_splm <- function(object, newdata, se.fit, scale, df, interval, lev
   }
 }
 
+has_spsurvey <- function() requireNamespace("spsurvey", quietly = TRUE)
+
+get_block_spread_index <- function(ordering, x, y, k, index_name = "index") {
+  n <- length(x)
+  if (k >= n) return(seq_len(n))
+  if (ordering == "grts") {
+    if (!has_spsurvey()) {
+      stop('Install the spsurvey package to use local$ordering = "grts" for block prediction, or set local$ordering (for example, "random"), local = FALSE, or local$', index_name, ".", call. = FALSE)
+    }
+    frame <- sf::st_as_sf(data.frame(x = x, y = y, row = seq_len(n)), coords = c("x", "y"), crs = NA)
+    args <- list(frame, n_base = k, projcrs_check = FALSE)
+    if ("sp_balance" %in% names(formals(spsurvey::grts))) args$sp_balance <- FALSE
+    index <- do.call(spsurvey::grts, args)$sites_base$row
+    if (length(index) != k || anyNA(index) || anyDuplicated(index) ||
+        any(index < 1L | index > n | index != floor(index))) stop("GRTS did not return valid row positions.", call. = FALSE)
+    return(index)
+  }
+  get_decorrelate_order(ordering, x, y)$order[seq_len(k)]
+}
+
 get_block_index <- function(index, n, name) {
   if (is.null(index)) return(NULL)
   label <- paste0("local$", name)
@@ -406,7 +429,9 @@ get_block_index <- function(index, n, name) {
 #' @return A list with \code{c0} (length \code{n_obs}) and \code{s0} (scalar).
 #'
 #' @noRd
-get_block_quantities <- function(object, grid, nodes, chunk = 1000L, parallel = FALSE, ncores = NULL) {
+get_block_quantities <- function(object, grid, nodes, chunk = NULL, parallel = FALSE, ncores = NULL) {
+  # Smaller batches bound cross-covariance memory at large n.
+  if (is.null(chunk)) chunk <- if (NROW(object$obdata) > 50000L) 100L else 1000L
   G <- NROW(grid)
   ie <- spcov_ie_stabilized(object$coefficients$spcov, object$diagtol)
   n_obs <- NROW(object$obdata)

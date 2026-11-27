@@ -817,7 +817,9 @@ get_decorrelate_order <- function(ordering, xcoord_val, ycoord_val) {
     } else {
       dat <- data.frame(xcoord_val = xcoord_val, ycoord_val = ycoord_val, ord = seq(1, n))
       sframe <- st_as_sf(dat, coords = c("xcoord_val", "ycoord_val"), crs = NA)
-      samp <- spsurvey::grts(sframe, n_base = n, projcrs_check = FALSE)
+      args <- list(sframe, n_base = n, projcrs_check = FALSE)
+      if ("sp_balance" %in% names(formals(spsurvey::grts))) args$sp_balance <- FALSE
+      samp <- do.call(spsurvey::grts, args)
       ord <- samp$sites_base$ord
     }
   }

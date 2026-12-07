@@ -122,13 +122,13 @@
 #'   If \code{local} is \code{TRUE}, defaults for \code{local} are chosen such
 #'   that \code{local} is transformed into
 #'   \code{list(size = 100, method = "kmeans", var_adjust = "theoretical", parallel = FALSE)}.
-#' @param range_constrain A logical that indicates whether the range should be constrainted to
-#'   ehnance numerical stability. If \code{range_constrain = TRUE}, the range is bounded
+#' @param range_constrain A logical that indicates whether the range should be constrained to
+#'   enhance numerical stability. If \code{range_constrain = TRUE}, the range is bounded
 #'   at the value that implies the effective range is 12 times the diagonal of the observed
 #'   data's bounding box. If \code{range_constrain = FALSE}, then maximum possible range is unbounded.
 #'   The default is \code{TRUE}.
 #'   Note that if \code{range_constrain = TRUE} and the value of \code{range} in \code{spcov_initial}
-#'   is larger than \code{range_constrain}, then \code{range_constrain} is set to
+#'   has an effective range larger than the bound implied by \code{range_constrain = TRUE}, then \code{range_constrain} is set to
 #'   \code{FALSE}.
 #' @param ... Other arguments to [esv()] or [stats::optim()].
 #'
@@ -397,7 +397,6 @@ spglm <- function(formula, family, data, spcov_type, xcoord, ycoord, spcov_initi
   if (missing(local)) local <- NULL
 
   if (missing(range_constrain)) range_constrain <- TRUE
-  # make this default of TRUE later
 
   # non standard evaluation for x and y coordinates -- missing() is checked
   # here, on the original (not yet substituted) argument, since that's the

@@ -970,6 +970,14 @@ test_that("the model runs for pexponential", {
   expect_error(splm(y ~ x, exdata, xcoord = xcoord, ycoord = ycoord, spcov_initial = spcov_initial_val, estmethod = "sv-cl"), NA)
 })
 
+test_that("powered-exponential semivariogram fits agree across range constraints", {
+  for (method in c("sv-wls", "sv-cl")) {
+    constrained <- splm(y ~ x, exdata, xcoord = xcoord, ycoord = ycoord, spcov_type = "pexponential", estmethod = method)
+    unconstrained <- splm(y ~ x, exdata, xcoord = xcoord, ycoord = ycoord, spcov_type = "pexponential", estmethod = method, range_constrain = FALSE)
+    expect_lt(abs(constrained$optim$value - unconstrained$optim$value), 0.1)
+  }
+})
+
 
 test_that("the model runs for all sv-wls weights", {
   spcov_type <- "exponential"
@@ -1370,6 +1378,9 @@ test_that("range_constrain works", {
   spcov_type <- "exponential"
   expect_error(splm(y ~ x, exdata, xcoord = xcoord, ycoord = ycoord, spcov_type = spcov_type, estmethod = "reml", range_constrain = TRUE), NA)
   expect_error(splm(y ~ x, exdata, xcoord = xcoord, ycoord = ycoord, spcov_type = spcov_type, estmethod = "ml", range_constrain = TRUE), NA)
+  default <- splm(y ~ x, exdata, xcoord = xcoord, ycoord = ycoord, spcov_type = spcov_type)
+  constrained <- splm(y ~ x, exdata, xcoord = xcoord, ycoord = ycoord, spcov_type = spcov_type, range_constrain = TRUE)
+  expect_equal(coef(default, "spcov"), coef(constrained, "spcov"))
 })
 
 test_that("robust semivariogram works", {

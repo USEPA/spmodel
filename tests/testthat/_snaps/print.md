@@ -11,12 +11,12 @@
       
       Coefficients (fixed):
       (Intercept)       waterY     tarpnone    tarpshade  
-          2.05021     -0.08336      0.08006      0.28663  
+          2.05015     -0.08337      0.08005      0.28663  
       
       
       Coefficients (exponential spatial covariance):
             de        ie     range  
-       0.10672   0.02244  18.01186  
+       0.10583   0.02243  17.83156  
       
 
 ---
@@ -31,14 +31,14 @@
       
       Residuals:
            Min       1Q   Median       3Q      Max 
-      -0.41321 -0.20784 -0.11238  0.02915  0.45415 
+      -0.41315 -0.20776 -0.11231  0.02922  0.45423 
       
       Coefficients (fixed):
                   Estimate Std. Error       df t value Pr(>|t|)   
-      (Intercept)  2.05021    0.30373  0.01152   6.750   0.9459   
-      waterY      -0.08336    0.06443 22.39570  -1.294   0.2089   
-      tarpnone     0.08006    0.07750 20.25968   1.033   0.3137   
-      tarpshade    0.28663    0.07657 18.75092   3.743   0.0014 **
+      (Intercept)  2.05015    0.30224  0.01173   6.783   0.9450   
+      waterY      -0.08337    0.06443 22.38897  -1.294   0.2089   
+      tarpnone     0.08005    0.07749 20.25500   1.033   0.3138   
+      tarpshade    0.28663    0.07656 18.74698   3.744   0.0014 **
       ---
       Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
       
@@ -46,7 +46,7 @@
       
       Coefficients (exponential spatial covariance):
             de       ie    range 
-       0.10672  0.02244 18.01186 
+       0.10583  0.02243 17.83156 
 
 # splm print output is unchanged (anisotropy shown)
 
@@ -61,12 +61,12 @@
       
       Coefficients (fixed):
       (Intercept)       waterY     tarpnone    tarpshade  
-          2.05728     -0.12276      0.06734      0.26739  
+          2.05750     -0.12281      0.06729      0.26744  
       
       
       Coefficients (exponential spatial covariance):
              de         ie      range     rotate      scale  
-      6.041e-02  6.041e-06  4.487e+00  1.081e+00  2.425e-01  
+      6.057e-02  6.057e-06  4.503e+00  1.081e+00  2.426e-01  
       
 
 # splm print output is unchanged (none/ie collapse)
@@ -194,12 +194,12 @@
       
       Coefficients (fixed):
       (Intercept)            x  
-           0.7371       0.0630  
+           0.7372       0.0630  
       
       
       Coefficients (exponential spatial covariance):
           de      ie   range  
-      0.2708  0.0001  0.2109  
+      0.2709  0.0001  0.2118  
       
       
       Coefficients (Dispersion for poisson family):
@@ -219,20 +219,20 @@
       
       Deviance Residuals:
            Min       1Q   Median       3Q      Max 
-      -1.83138 -0.67823 -0.09114  0.42672  1.34076 
+      -1.83168 -0.67884 -0.09117  0.42698  1.34117 
       
       Coefficients (fixed):
                   Estimate Std. Error z value Pr(>|z|)    
-      (Intercept)  0.73708    0.10883   6.773 1.26e-11 ***
-      x            0.06300    0.08243   0.764    0.445    
+      (Intercept)  0.73716    0.10899   6.763 1.35e-11 ***
+      x            0.06300    0.08241   0.764    0.445    
       ---
       Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
       
-      Pseudo R-squared: 0.007079
+      Pseudo R-squared: 0.007078
       
       Coefficients (exponential spatial covariance):
           de     ie  range 
-      0.2708 0.0001 0.2109 
+      0.2709 0.0001 0.2118 
       
       Coefficients (Dispersion for poisson family):
       dispersion 

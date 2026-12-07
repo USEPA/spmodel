@@ -15,38 +15,36 @@ test_that("exact output match", {
 
   spmod <- splm(y ~ x, exdata, spcov_type = "exponential", xcoord = xcoord, ycoord = ycoord)
   preds <- predict(spmod, newdata = newexdata, se.fit = TRUE)
-  expect_equal(round(as.vector(coef(spmod)), digits = 4), c(-0.3943, -0.0730))
-  expect_equal(round(as.vector(preds$fit[1:2]), digits = 4), c(0.6361, -0.9631))
-  expect_equal(round(as.vector(sqrt(diag(vcov(spmod)))), digits = 4), c(0.3839, 0.0736))
-  expect_equal(round(as.vector(preds$se.fit[1:2]), digits = 4), c(0.7647, 0.8270))
+  expect_equal(round(as.vector(coef(spmod)), digits = 4), c(-0.3963, -0.0731))
+  expect_equal(round(as.vector(preds$fit[1:2]), digits = 4), c(0.6358, -0.9652))
+  expect_equal(round(as.vector(sqrt(diag(vcov(spmod)))), digits = 4), c(0.3885, 0.0736))
+  expect_equal(round(as.vector(preds$se.fit[1:2]), digits = 4), c(0.7646, 0.8269))
 
-  # optim() does not converge for this fixture (anisotropy + random +
-  # partition_factor is numerically marginal); coefficients are still
-  # deterministic
-  spmod <- suppressWarnings(splm(y ~ x, exdata,
+  # The uncapped fit is degenerate; the default capped fit reaches a different solution.
+  spmod <- splm(y ~ x, exdata,
     spcov_type = "exponential", xcoord = xcoord, ycoord = ycoord,
     anisotropy = TRUE, random = ~group, partition_factor = ~group
-  ))
+  )
   preds <- predict(spmod, newdata = newexdata, se.fit = TRUE)
-  expect_equal(round(as.vector(coef(spmod)), digits = 4), c(-0.2835, -0.0622))
-  expect_equal(round(as.vector(preds$fit[1:2]), digits = 4), c(-0.2311, -0.2132))
-  expect_equal(round(as.vector(sqrt(diag(vcov(spmod)))), digits = 4), c(0.1111, 0.0826))
-  expect_equal(round(as.vector(preds$se.fit[1:2]), digits = 4), c(0.8721, 0.9086))
+  expect_equal(round(as.vector(coef(spmod)), digits = 4), c(-0.2743, 0.0002))
+  expect_equal(round(as.vector(preds$fit[1:2]), digits = 4), c(-0.2974, -0.2801))
+  expect_equal(round(as.vector(sqrt(diag(vcov(spmod)))), digits = 4), c(0.1038, 0.0708))
+  expect_equal(round(as.vector(preds$se.fit[1:2]), digits = 4), c(0.8971, 0.9100))
 
   # a different covariance family than the exponential cases above, to widen
   # the branch coverage this regression suite exercises
   spmod <- splm(y ~ x, exdata, spcov_type = "matern", xcoord = xcoord, ycoord = ycoord)
   preds <- predict(spmod, newdata = newexdata, se.fit = TRUE)
-  expect_equal(round(as.vector(coef(spmod)), digits = 4), c(-0.3728, -0.0796))
-  expect_equal(round(as.vector(preds$fit[1:2]), digits = 4), c(0.6104, -1.1435))
-  expect_equal(round(as.vector(sqrt(diag(vcov(spmod)))), digits = 4), c(0.3440, 0.0723))
-  expect_equal(round(as.vector(preds$se.fit[1:2]), digits = 4), c(0.7535, 0.8017))
+  expect_equal(round(as.vector(coef(spmod)), digits = 4), c(-0.3715, -0.0795))
+  expect_equal(round(as.vector(preds$fit[1:2]), digits = 4), c(0.6125, -1.1414))
+  expect_equal(round(as.vector(sqrt(diag(vcov(spmod)))), digits = 4), c(0.3421, 0.0723))
+  expect_equal(round(as.vector(preds$se.fit[1:2]), digits = 4), c(0.7534, 0.8018))
 
   spmod <- spglm(abs(y) ~ x, exdata, family = "Gamma", spcov_type = "exponential", xcoord = xcoord, ycoord = ycoord)
   preds <- predict(spmod, newdata = newexdata, se.fit = TRUE, fit_correct = FALSE)
   expect_equal(round(as.vector(coef(spmod)), digits = 4), c(-0.3349, 0.0437))
   expect_equal(round(as.vector(preds$fit[1:2]), digits = 4), c(-0.3043, -0.3981))
-  expect_equal(round(as.vector(sqrt(diag(vcov(spmod)))), digits = 4), c(0.2744, 0.0853))
+  expect_equal(round(as.vector(sqrt(diag(vcov(spmod)))), digits = 4), c(0.0920, 0.0853))
   expect_equal(round(as.vector(preds$se.fit[1:2]), digits = 4), c(0.1064, 0.1594))
 
   spmod <- spglm(abs(y) ~ x, exdata,
@@ -57,7 +55,7 @@ test_that("exact output match", {
   expect_equal(round(as.vector(coef(spmod)), digits = 4), c(-0.3349, 0.0437))
   expect_equal(round(as.vector(preds$fit[1:2]), digits = 4), c(-0.3043, -0.3981))
   expect_equal(round(as.vector(sqrt(diag(vcov(spmod)))), digits = 4), c(0.0918, 0.0853))
-  expect_equal(round(as.vector(preds$se.fit[1:2]), digits = 4), c(0.1064, 0.1595))
+  expect_equal(round(as.vector(preds$se.fit[1:2]), digits = 4), c(0.1064, 0.1594))
 
   # a different GLM family than the Gamma cases above (a count response)
   exdata_pois <- exdata
@@ -66,10 +64,10 @@ test_that("exact output match", {
   newexdata_pois$count <- 0 # unused by predict(), formula only needs x on newdata
   spmod <- spglm(count ~ x, exdata_pois, family = "poisson", spcov_type = "exponential", xcoord = xcoord, ycoord = ycoord)
   preds <- predict(spmod, newdata = newexdata_pois, se.fit = TRUE, fit_correct = FALSE)
-  expect_equal(round(as.vector(coef(spmod)), digits = 4), c(0.7371, 0.0630))
-  expect_equal(round(as.vector(preds$fit[1:2]), digits = 4), c(0.9334, 0.7299))
-  expect_equal(round(as.vector(sqrt(diag(vcov(spmod)))), digits = 4), c(0.1088, 0.0824))
-  expect_equal(round(as.vector(preds$se.fit[1:2]), digits = 4), c(0.5058, 0.5357))
+  expect_equal(round(as.vector(coef(spmod)), digits = 4), c(0.7372, 0.0630))
+  expect_equal(round(as.vector(preds$fit[1:2]), digits = 4), c(0.9343, 0.7308))
+  expect_equal(round(as.vector(sqrt(diag(vcov(spmod)))), digits = 4), c(0.1090, 0.0824))
+  expect_equal(round(as.vector(preds$se.fit[1:2]), digits = 4), c(0.5056, 0.5357))
 
   # autoregressive models
 
@@ -131,10 +129,10 @@ test_that("exact output match", {
   set.seed(seed)
   spmod <- splm(y ~ x, exdata, spcov_type = "exponential", xcoord = xcoord, ycoord = ycoord, local = local_list)
   preds <- predict(spmod, newdata = newexdata, se.fit = TRUE, local = local_list)
-  expect_equal(round(as.vector(coef(spmod)), digits = 4), c(-0.2571, -0.0759))
-  expect_equal(round(as.vector(preds$fit[1:2]), digits = 4), c(0.5774, -0.9206))
-  expect_equal(round(as.vector(sqrt(diag(vcov(spmod)))), digits = 4), c(0.3640, 0.0739))
-  expect_equal(round(as.vector(preds$se.fit[1:2]), digits = 4), c(0.7603, 0.8037))
+  expect_equal(round(as.vector(coef(spmod)), digits = 4), c(-0.2570, -0.0758))
+  expect_equal(round(as.vector(preds$fit[1:2]), digits = 4), c(0.5772, -0.9193))
+  expect_equal(round(as.vector(sqrt(diag(vcov(spmod)))), digits = 4), c(0.3619, 0.0739))
+  expect_equal(round(as.vector(preds$se.fit[1:2]), digits = 4), c(0.7605, 0.8038))
   seed <- seed + n_skip
 
   set.seed(seed)
@@ -143,18 +141,18 @@ test_that("exact output match", {
     anisotropy = TRUE, random = ~group, partition_factor = ~group, local = local_list
   )
   preds <- predict(spmod, newdata = newexdata, se.fit = TRUE, local = local_list)
-  expect_equal(round(as.vector(coef(spmod)), digits = 4), c(-0.2735, 0.0030))
-  expect_equal(round(as.vector(preds$fit[1:2]), digits = 4), c(-0.0944, -0.3359))
-  expect_equal(round(as.vector(sqrt(diag(vcov(spmod)))), digits = 4), c(0.1236, 0.0687))
-  expect_equal(round(as.vector(preds$se.fit[1:2]), digits = 4), c(0.8732, 0.9020))
+  expect_equal(round(as.vector(coef(spmod)), digits = 4), c(-0.2726, 0.0054))
+  expect_equal(round(as.vector(preds$fit[1:2]), digits = 4), c(-0.0978, -0.2887))
+  expect_equal(round(as.vector(sqrt(diag(vcov(spmod)))), digits = 4), c(0.1106, 0.0657))
+  expect_equal(round(as.vector(preds$se.fit[1:2]), digits = 4), c(0.8718, 0.9016))
   seed <- seed + n_skip
 
   set.seed(seed)
   spmod <- spglm(abs(y) ~ x, exdata, family = "Gamma", spcov_type = "exponential", xcoord = xcoord, ycoord = ycoord, local = local_list)
   preds <- predict(spmod, newdata = newexdata, se.fit = TRUE, local = local_list, fit_correct = FALSE)
   expect_equal(round(as.vector(coef(spmod)), digits = 4), c(-0.3550, 0.0499))
-  expect_equal(round(as.vector(preds$fit[1:2]), digits = 4), c(-0.2971, -0.4026))
-  expect_equal(round(as.vector(sqrt(diag(vcov(spmod)))), digits = 4), c(0.0981, 0.0869))
+  expect_equal(round(as.vector(preds$fit[1:2]), digits = 4), c(-0.2971, -0.4024))
+  expect_equal(round(as.vector(sqrt(diag(vcov(spmod)))), digits = 4), c(0.0981, 0.0870))
   expect_equal(round(as.vector(preds$se.fit[1:2]), digits = 4), c(0.2789, 0.3166))
   seed <- seed + n_skip
 
@@ -167,7 +165,7 @@ test_that("exact output match", {
   expect_equal(round(as.vector(coef(spmod)), digits = 4), c(-0.3349, 0.0437))
   expect_equal(round(as.vector(preds$fit[1:2]), digits = 4), c(-0.3043, -0.3981))
   expect_equal(round(as.vector(sqrt(diag(vcov(spmod)))), digits = 4), c(0.0918, 0.0853))
-  expect_equal(round(as.vector(preds$se.fit[1:2]), digits = 4), c(0.2875, 0.2941))
+  expect_equal(round(as.vector(preds$se.fit[1:2]), digits = 4), c(0.2627, 0.3088))
 })
 
 test_that("exact output match for known covariance/dispersion parameters", {
@@ -307,9 +305,9 @@ test_that("exact output match for prediction and confidence intervals", {
   # splm, point-referenced Gaussian
   spmod <- splm(y ~ x, exdata, spcov_type = "exponential", xcoord = xcoord, ycoord = ycoord)
   preds <- predict(spmod, newdata = newexdata, interval = "prediction")
-  expect_equal(round(as.vector(preds[1:2, ]), digits = 4), c(0.6361, -0.9631, -0.8628, -2.5840, 2.1350, 0.6578))
+  expect_equal(round(as.vector(preds[1:2, ]), digits = 4), c(0.6358, -0.9652, -0.8629, -2.5858, 2.1344, 0.6554))
   preds <- predict(spmod, newdata = newexdata, interval = "confidence")
-  expect_equal(round(as.vector(preds[1:2, ]), digits = 4), c(-0.4454, -0.2885, -1.2085, -1.0614, 0.3177, 0.4844))
+  expect_equal(round(as.vector(preds[1:2, ]), digits = 4), c(-0.4475, -0.2905, -1.2195, -1.0720, 0.3245, 0.4911))
 
   # spautor, areal Gaussian
   spmod <- spautor(y ~ x, exdata_Mpoly, spcov_type = "car")
@@ -326,10 +324,10 @@ test_that("exact output match for prediction and confidence intervals", {
   newexdata_pois$count <- 0 # unused by predict(), formula only needs x on newdata
   spmod <- spglm(count ~ x, exdata_pois, family = "poisson", spcov_type = "exponential", xcoord = xcoord, ycoord = ycoord)
   preds <- predict(spmod, newdata = newexdata_pois, interval = "prediction", se.fit = TRUE, type = "response", delta = TRUE, fit_correct = FALSE)
-  expect_equal(round(as.vector(preds$fit[1:2, ]), digits = 4), c(2.5432, 2.0748, 0.9437, 0.7261, 6.8537, 5.9287))
-  expect_equal(round(as.vector(preds$se.fit[1:2]), digits = 4), c(1.2864, 1.1115))
+  expect_equal(round(as.vector(preds$fit[1:2, ]), digits = 4), c(2.5453, 2.0767, 0.9448, 0.7268, 6.8571, 5.9339))
+  expect_equal(round(as.vector(preds$se.fit[1:2]), digits = 4), c(1.2870, 1.1124))
   preds <- predict(spmod, newdata = newexdata_pois, interval = "confidence", type = "response", fit_correct = FALSE)
-  expect_equal(round(as.vector(preds[1:2, ]), digits = 4), c(2.1841, 1.9076, 1.7255, 1.3776, 2.7646, 2.6415))
+  expect_equal(round(as.vector(preds[1:2, ]), digits = 4), c(2.1843, 1.9077, 1.7251, 1.3775, 2.7657, 2.6421))
 
   # spgautor, areal GLM (Gamma)
   spmod <- spgautor(abs(y) ~ x, family = "Gamma", exdata_Mpoly, spcov_type = "car")

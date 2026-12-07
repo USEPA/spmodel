@@ -22,7 +22,7 @@ spcov_optim2orig.exponential <- function(spcov_orig2optim, par, spcov_profiled, 
   fill_optim_par_val <- fill_optim_par(spcov_orig2optim, par[seq(1, spcov_orig2optim$n_est)])
 
   de_ie <- optim2orig_de_ie(fill_optim_par_val, spcov_profiled)
-  range <- optim2orig_range(fill_optim_par_val, data_object)
+  range <- optim2orig_range(fill_optim_par_val, data_object, class(spcov_orig2optim)[1])
   aniso <- optim2orig_anisotropy(fill_optim_par_val)
 
   fill_orig_val <- c(de_ie, range = range, aniso)
@@ -72,7 +72,7 @@ spcov_optim2orig.matern <- function(spcov_orig2optim, par, spcov_profiled, data_
   # fix to be in [1/5, 5]
   extra <- extra_t * (5 - 1 / 5) + 1 / 5
 
-  range <- optim2orig_range(fill_optim_par_val, data_object)
+  range <- optim2orig_range(fill_optim_par_val, data_object, class(spcov_orig2optim)[1], extra)
   aniso <- optim2orig_anisotropy(fill_optim_par_val)
 
   fill_orig_val <- c(de_ie, range = range, extra = extra, aniso)
@@ -86,7 +86,7 @@ spcov_optim2orig.cauchy <- function(spcov_orig2optim, par, spcov_profiled, data_
 
   extra <- exp(fill_optim_par_val[["extra_log"]])
 
-  range <- optim2orig_range(fill_optim_par_val, data_object)
+  range <- optim2orig_range(fill_optim_par_val, data_object, class(spcov_orig2optim)[1], extra)
   aniso <- optim2orig_anisotropy(fill_optim_par_val)
 
   fill_orig_val <- c(de_ie, range = range, extra = extra, aniso)
@@ -103,7 +103,7 @@ spcov_optim2orig.pexponential <- function(spcov_orig2optim, par, spcov_profiled,
   extra_half <- expit(fill_optim_par_val[["extra_logodds"]])
   extra <- 2 * extra_half
 
-  range <- optim2orig_range(fill_optim_par_val, data_object)
+  range <- optim2orig_range(fill_optim_par_val, data_object, class(spcov_orig2optim)[1], extra)
   aniso <- optim2orig_anisotropy(fill_optim_par_val)
 
   fill_orig_val <- c(de_ie, range = range, extra = extra, aniso)

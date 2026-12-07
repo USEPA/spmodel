@@ -240,17 +240,22 @@ get_range_constrain_setup <- function(obdata, xcoord, ycoord, spcov_initial, ran
   # are not identifiable from the data
   max_halfdist <- get_bounding_box_dist(obdata[[xcoord]], obdata[[ycoord]]) / 2
 
-  max_range_scale <- 4
-  range_constrain_value <- 2 * max_halfdist * max_range_scale
+  range_constrain_value <- 24 * max_halfdist
   # skip constraining if the range is already fixed (known) or if the user's
   # own initial range guess already exceeds the constraint bound
   if ("range" %in% names(spcov_initial$is_known)) {
-    if (spcov_initial$is_known[["range"]] || (spcov_initial$initial[["range"]] > range_constrain_value)) {
+    initial_range <- spcov_initial$initial[["range"]]
+    type <- class(spcov_initial)[1]
+    extra <- unname(spcov_initial$initial["extra"])
+    if (is.na(extra)) extra <- get_initial_extra(type)
+    outside <- !is.na(initial_range) && max_halfdist > 0 && !type %in% c("none", "ie", "jbessel") &&
+      effective_range_from_range(type, initial_range, extra) > range_constrain_value
+    if (spcov_initial$is_known[["range"]] || outside) {
       range_constrain <- FALSE
     }
   }
 
-  if (inherits(spcov_initial, c("none", "ie"))) {
+  if (max_halfdist == 0 || inherits(spcov_initial, c("none", "ie", "jbessel"))) {
     range_constrain <- FALSE
   }
 

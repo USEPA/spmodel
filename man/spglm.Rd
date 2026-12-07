@@ -155,11 +155,11 @@ If \code{local} is \code{TRUE}, defaults for \code{local} are chosen such
 that \code{local} is transformed into
 \code{list(size = 100, method = "kmeans", var_adjust = "theoretical", parallel = FALSE)}.}
 
-\item{range_constrain}{An optional logical that indicates whether the range
-should be constrained to enhance numerical stability. If \code{range_constrain = TRUE},
-the maximum possible range value is 4 times the maximum distance in the domain.
-If \code{range_constrain = FALSE}, then maximum possible range is unbounded.
-The default is \code{FALSE}.
+\item{range_constrain}{A logical that indicates whether the range should be constrainted to
+ehnance numerical stability. If \code{range_constrain = TRUE}, the range is bounded
+at the value that implies the effective range is 12 times the diagonal of the observed
+data's bounding box. If \code{range_constrain = FALSE}, then maximum possible range is unbounded.
+The default is \code{TRUE}.
 Note that if \code{range_constrain = TRUE} and the value of \code{range} in \code{spcov_initial}
 is larger than \code{range_constrain}, then \code{range_constrain} is set to
 \code{FALSE}.}

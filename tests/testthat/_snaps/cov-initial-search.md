@@ -76,7 +76,7 @@
       print(captured$spcov_initial_val$initial)
     Output
              de        ie     range     extra    rotate     scale 
-      0.4732695 0.4732695 0.5958676 4.0000000 0.0000000 1.0000000 
+      0.4732695 0.4732695 0.6914592 4.0000000 0.0000000 1.0000000 
 
 ---
 
@@ -84,7 +84,7 @@
       print(captured$spcov_initial_val$initial)
     Output
              de        ie     range     extra    rotate     scale 
-      0.4259426 0.4259426 0.5958676 4.0000000 0.0000000 1.0000000 
+      0.4259426 0.4259426 0.6914592 4.0000000 0.0000000 1.0000000 
 
 ---
 
@@ -188,7 +188,7 @@
       print(captured$spcov_initial_val$initial)
     Output
               de         ie      range      extra     rotate      scale 
-      0.01435328 0.12917951 0.59586761 1.00000000 0.00000000 1.00000000 
+      0.01435328 0.12917951 2.07437766 4.00000000 0.00000000 1.00000000 
 
 ---
 
@@ -196,7 +196,7 @@
       print(captured$spcov_initial_val$initial)
     Output
               de         ie      range      extra     rotate      scale 
-      0.01291795 0.11626156 0.59586761 1.00000000 0.00000000 1.00000000 
+      0.01291795 0.11626156 2.07437766 4.00000000 0.00000000 1.00000000 
 
 ---
 

@@ -173,6 +173,9 @@ test_that("range_constrain works", {
   spcov_type <- "exponential"
   expect_error(spglm(abs(y) ~ x * group, family = "Gamma", exdata, xcoord = xcoord, ycoord = ycoord, spcov_type = spcov_type, estmethod = "reml", range_constrain = TRUE), NA)
   expect_error(spglm(abs(y) ~ x * group, family = "Gamma", exdata, xcoord = xcoord, ycoord = ycoord, spcov_type = spcov_type, estmethod = "ml", range_constrain = TRUE), NA)
+  default <- spglm(abs(y) ~ x * group, family = "Gamma", exdata, xcoord = xcoord, ycoord = ycoord, spcov_type = spcov_type)
+  constrained <- spglm(abs(y) ~ x * group, family = "Gamma", exdata, xcoord = xcoord, ycoord = ycoord, spcov_type = spcov_type, range_constrain = TRUE)
+  expect_equal(coef(default, "spcov"), coef(constrained, "spcov"))
 })
 
 test_that("estimated ie respects its floor without a boundary warning", {
@@ -434,7 +437,7 @@ test_that("fitted-probability saturation warning fires under spatial separation 
   # diagnostics commonly co-occur); nest so both expected warnings are caught
   expect_warning(
     expect_warning(
-      spglm(y ~ temp + elev, data = lake_df, family = binomial, xcoord = xcoord, ycoord = ycoord, spcov_type = "exponential"),
+      spglm(y ~ temp + elev, data = lake_df, family = binomial, xcoord = xcoord, ycoord = ycoord, spcov_type = "exponential", range_constrain = FALSE),
       "did not converge"
     ),
     "separation"

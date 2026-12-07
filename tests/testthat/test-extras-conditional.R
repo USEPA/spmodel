@@ -408,7 +408,7 @@ test_that("conditional.splm() draws are unchanged from a known-good seeded snaps
 
   expect_equal(
     round(as.vector(cond), 4),
-    c(1.0779, -1.2654, 1.8559, -0.858, 0.1271, -2.6709, 1.5338, -1.0532)
+    c(1.0777, -1.2673, 1.8555, -0.8599, 0.1268, -2.6728, 1.5332, -1.0555)
   )
 })
 

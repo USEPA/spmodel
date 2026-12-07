@@ -35,7 +35,8 @@ cov_initial_search.exponential <- function(spcov_initial_NA, estmethod, data_obj
   # ie: proportions of ns2 attributed to the nugget/independent error
   ie <- c(0.1, 0.5, 0.9)
   ## range
-  range <- get_initial_range(class(spcov_initial_NA), data_object$max_halfdist) * c(0.5, 1.5)
+  er <- data_object$max_halfdist * c(0.5, 1.5)
+  range <- if (data_object$max_halfdist == 0) er else vapply(er, function(x) range_from_effective_range(class(spcov_initial_NA), x), 0.0)
   if (data_object$anisotropy) {
     ## rotate
     rotate <- c(0, 30 * pi / 180, 60 * pi / 180)
@@ -110,7 +111,7 @@ cov_initial_search.exponential <- function(spcov_initial_NA, estmethod, data_obj
     # dominate -- and unioned together as the candidate starting points.
     randcov_names <- data_object$randcov_names
     cov_grid <- add_randcov_grids(spcov_grid, spcov_grid_init, ns2, spcov_initial_NA, randcov_initial_NA,
-      nvar_spcov = 2
+      nvar_spcov = 2, randcov_filter = spcov_grid_init$de == spcov_grid_init$ie & spcov_grid_init$range == range[1]
     )
 
     min_params <- select_best_grid_point(cov_grid, eval_grid,
@@ -192,7 +193,7 @@ cov_initial_search.none <- function(spcov_initial_NA, estmethod, data_object,
   ## ie
   ie <- 1
   ## range
-  range <- get_initial_range(class(spcov_initial_NA), NULL)
+  range <- Inf
   ## rotate
   rotate <- 0
   ## scale
@@ -297,9 +298,10 @@ cov_initial_search.matern <- function(spcov_initial_NA, estmethod, data_object,
   # ie
   ie <- c(0.1, 0.5, 0.9)
   ## range
-  range <- get_initial_range(class(spcov_initial_NA), data_object$max_halfdist) * c(0.5, 1.5)
+  range <- data_object$max_halfdist * c(0.5, 1.5)
   ## extra
   extra <- get_initial_extra(class(spcov_initial_NA)) * c(0.5, 2)
+  if (!is.na(spcov_initial_NA$initial[["extra"]])) extra <- spcov_initial_NA$initial[["extra"]]
   if (data_object$anisotropy) {
     ## rotate
     rotate <- c(0, 30 * pi / 180, 60 * pi / 180)
@@ -313,6 +315,10 @@ cov_initial_search.matern <- function(spcov_initial_NA, estmethod, data_object,
 
   # find starting spatial grid
   spcov_grid <- build_de_ie_grid(de, ie, ns2, range = range, extra = extra, rotate = rotate, scale = scale)
+  low_range <- spcov_grid$range == range[1]
+  if (data_object$max_halfdist != 0) {
+    spcov_grid$range <- mapply(function(er, shape) range_from_effective_range(class(spcov_initial_NA), er, shape), spcov_grid$range, spcov_grid$extra)
+  }
 
   # save initial state (used with random effects)
   spcov_grid_init <- spcov_grid
@@ -362,7 +368,7 @@ cov_initial_search.matern <- function(spcov_initial_NA, estmethod, data_object,
     cov_grid <- add_randcov_grids(spcov_grid, spcov_grid_init, ns2, spcov_initial_NA, randcov_initial_NA,
       nvar_spcov = 2,
       randcov_filter = spcov_grid_init$de == spcov_grid_init$ie &
-        spcov_grid_init$range == min(spcov_grid_init$range) &
+        low_range &
         spcov_grid_init$extra == min(spcov_grid_init$extra)
     )
 

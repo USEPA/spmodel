@@ -40,9 +40,13 @@ optim2orig_de_ie <- function(fill_optim_par_val, spcov_profiled) {
 #' @return \code{range} on the original scale
 #'
 #' @noRd
-optim2orig_range <- function(fill_optim_par_val, data_object) {
+optim2orig_range <- function(fill_optim_par_val, data_object, spcov_type, extra = NULL) {
   if (data_object$range_constrain) {
-    range <- expit(fill_optim_par_val[["range_logodds"]]) * data_object$range_constrain_value
+    cap <- data_object$range_constrain_value
+    r_cap <- if (spcov_type == "matern") cap / 3 else range_from_effective_range(spcov_type, cap, extra)
+    # Shift the logit so its coordinate stays near the unconstrained log(range).
+    # range <- expit(fill_optim_par_val[["range_logodds"]]) * r_cap
+    range <- expit(fill_optim_par_val[["range_logodds"]] - log(r_cap)) * r_cap
   } else {
     range <- exp(fill_optim_par_val[["range_log"]])
   }
@@ -119,8 +123,14 @@ orig2optim_de_ie <- function(spcov_initial, spcov_profiled, smart_is_known) {
 orig2optim_range <- function(spcov_initial, data_object) {
   range <- spcov_initial$initial[["range"]]
   if (data_object$range_constrain) {
-    range_prop <- range / data_object$range_constrain_value
-    range_logodds <- logit(range_prop)
+    type <- class(spcov_initial)[1]
+    extra <- unname(spcov_initial$initial["extra"])
+    cap <- data_object$range_constrain_value
+    r_cap <- if (type == "matern") cap / 3 else range_from_effective_range(type, cap, extra)
+    range_prop <- min(range / r_cap, 0.99)
+    # Shift the logit so its coordinate stays near the unconstrained log(range).
+    # range_logodds <- logit(range_prop)
+    range_logodds <- logit(range_prop) + log(r_cap)
     value <- c(range_logodds = range_logodds)
     is_known <- c(range_logodds = spcov_initial$is_known[["range"]])
   } else {

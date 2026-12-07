@@ -156,7 +156,7 @@ decorrelate_grid_internal <- function(formula, data, spcov_type, spcov_params, x
   # heuristic starting range (half the domain's diagonal), the same starting
   # range logic splm()/spglm() use for their own optimizers
   max_halfdist <- get_bounding_box_dist(xcoord_val, ycoord_val) / 2
-  range <- get_initial_range(spcov_type, max_halfdist) * c(0.5, 1.5)
+  range <- max_halfdist * c(0.5, 1.5)
   ## anisotropy
   if (anisotropy) {
     ## rotate
@@ -184,10 +184,16 @@ decorrelate_grid_internal <- function(formula, data, spcov_type, spcov_params, x
   if (spcov_type %in% c("matern", "cauchy", "pexponential")) {
     ## extra (if applicable)
     extra <- get_initial_extra(spcov_type) * c(0.5, 2)
+    if (!is.null(spcov_params) && !is.null(spcov_params[["extra"]])) extra <- spcov_params[["extra"]]
     # recalculating less efficient but more readable
     spcov_grid <- expand.grid(de = de, ie = ie, range = range, extra = extra, rotate = rotate, scale = scale)
   }
   spcov_grid <- spcov_grid[spcov_grid$de + spcov_grid$ie == 1, , drop = FALSE]
+  low_range <- spcov_grid$range == range[1]
+  if (max_halfdist != 0 && !spcov_type %in% c("none", "ie")) {
+    shape <- if ("extra" %in% names(spcov_grid)) spcov_grid$extra else rep(NA_real_, nrow(spcov_grid))
+    spcov_grid$range <- mapply(function(er, extra) range_from_effective_range(spcov_type, er, extra), spcov_grid$range, shape)
+  }
   spcov_grid[, c("de", "ie")] <- ns2 * spcov_grid[, c("de", "ie")]
 
   # anisotropy correction
@@ -233,7 +239,7 @@ decorrelate_grid_internal <- function(formula, data, spcov_type, spcov_params, x
     # variance (evenly split de/ie, at the smallest candidate range only --
     # range matters little when spatial variance is this small, so the
     # other range candidates are dropped here to limit grid size)
-    randcov_grid_spcov <- spcov_grid_init[spcov_grid_init$de == spcov_grid_init$ie & spcov_grid_init$range == min(spcov_grid_init$range), , drop = FALSE]
+    randcov_grid_spcov <- spcov_grid_init[spcov_grid_init$de == spcov_grid_init$ie & low_range, , drop = FALSE]
     randcov_grid_spcov[, c("de", "ie")] <- 0.1 * randcov_grid_spcov[, c("de", "ie")]
 
     # random dominant grid: the random effect(s) take 90% of the variance.

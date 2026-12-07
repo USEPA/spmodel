@@ -2,11 +2,13 @@
 
 ## Major Updates
 
+* Changed the default for `range_constrain` in `splm(data, ...)` and `spglm(data, ...)` to `TRUE`, which bounds the effective range at 12 times the diagonal of `data`'s bounding box.
 * Added big data support for conditional simulation (`conditional()`) via the `local` argument.
 * Added big data support for simulating spatial data (`sprnorm()`, `sprbinom()`, `sprbeta()`, `sprpois()`, `sprnbinom()`, `sprgamma()`, and `sprinvgauss()`) via the `local` argument.
 
 ## Minor Updates
 
+* Initial range parameter values are now functions of the effective range instead of the range (which varies by `spcov_type`).
 * Added support for `"subset"` and `"hybrid"` values to the `method` element of `local`
 when `predict(object, newdata, block = TRUE, local, ...)`.
     * Block prediction with `local` now defaults to `local$method = "subset"` and `local$method_new = "subset"` with `local$ordering = "grts"`.

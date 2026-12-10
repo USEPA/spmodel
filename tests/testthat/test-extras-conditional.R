@@ -663,7 +663,7 @@ test_that("conditional() output = 'cov'/'spcov'/'randcov' works for splm", {
   expect_equal(rownames(cov_out2), c(names(coef(spmod_re, type = "spcov")), randcov_names))
 })
 
-test_that("simulate_theta_draw()'s clamp-to-boundary fallback is always valid", {
+test_that("simulate_theta_draw() falls back to fitted parameters", {
   load(file = system.file("extdata", "exdata.rda", package = "spmodel"))
 
   spmod <- splm(y ~ x, exdata, spcov_type = "exponential", xcoord = xcoord, ycoord = ycoord)
@@ -672,29 +672,32 @@ test_that("simulate_theta_draw()'s clamp-to-boundary fallback is always valid", 
   spcov_names_free <- names(spmod$is_known$spcov)[!spmod$is_known$spcov]
   theta_hat_free <- spcov_params_full[spcov_names_free]
 
-  # a huge covariance matrix forces essentially every reject-and-redraw
-  # attempt to fail, exercising the clamp-to-boundary fallback
-  huge_vcov <- diag(1e6, length(theta_hat_free))
-  dimnames(huge_vcov) <- list(spcov_names_free, spcov_names_free)
-  huge_lowchol <- t(chol(huge_vcov))
+  zero <- matrix(0, length(spcov_names_free), length(spcov_names_free))
+  invalid <- theta_hat_free
+  invalid[["de"]] <- -1
+  draw <- simulate_theta_draw(invalid, zero, spcov_type, spcov_names_free,
+    character(0), spcov_params_full, NULL, max_attempts = 5)
+  expect_true(draw$fallback)
+  expect_identical(draw$spcov_params_b, spcov_params_full)
+  draw <- simulate_theta_draw(theta_hat_free, zero, spcov_type, spcov_names_free,
+    character(0), spcov_params_full, NULL, max_attempts = 5)
+  expect_false(draw$fallback)
+})
 
-  set.seed(1)
-  draws <- lapply(1:30, function(i) {
-    simulate_theta_draw(
-      theta_hat_free, huge_lowchol, spcov_type, spcov_names_free,
-      character(0), spcov_params_full, NULL,
-      max_attempts = 5
-    )
-  })
-  de_vals <- vapply(draws, function(x) x$spcov_params_b[["de"]], numeric(1))
-  ie_vals <- vapply(draws, function(x) x$spcov_params_b[["ie"]], numeric(1))
-  range_vals <- vapply(draws, function(x) x$spcov_params_b[["range"]], numeric(1))
-
-  expect_true(all(is.finite(c(de_vals, ie_vals, range_vals))))
-  expect_true(all(de_vals >= 0) && all(ie_vals >= 0) && all(range_vals >= 0))
-  # a clamped range of exactly 0 must also force de to 0 (avoids
-  # division-by-zero in exp(-d/range)-style formulas downstream)
-  expect_true(all(de_vals[range_vals == 0] == 0))
+test_that("conditional warns once and returns fitted covariance on fallback", {
+  load(file = system.file("extdata", "exdata.rda", package = "spmodel"))
+  load(file = system.file("extdata", "newexdata.rda", package = "spmodel"))
+  spmod <- splm(y ~ x, exdata, spcov_type = "exponential", xcoord = xcoord, ycoord = ycoord)
+  local_mocked_bindings(try_build_theta = function(...) NULL, .package = "spmodel")
+  expect_no_warning(expect_warning(
+    out <- conditional(spmod, newexdata, samples = 5, simulate_covparams = TRUE,
+      output = c("newdata", "spcov")),
+    "In 5 of 5 samples, no valid covariance parameter draw"))
+  expect_equal(dim(out$newdata), c(NROW(newexdata), 5L))
+  expect_true(all(is.finite(out$newdata)))
+  fitted <- coef(spmod, type = "spcov")
+  expect_equal(out$spcov, matrix(as.numeric(fitted), length(fitted), 5L,
+    dimnames = list(names(fitted), NULL)))
 })
 
 # Additional checks

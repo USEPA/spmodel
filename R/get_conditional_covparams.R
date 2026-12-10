@@ -76,79 +76,11 @@ try_build_theta <- function(draw, spcov_type, spcov_names_free, randcov_names_fr
   list(spcov_params_b = spcov_params_b, randcov_params_b = randcov_params_b)
 }
 
-#' Clamp a simulated free-parameter draw to the nearest valid boundary
-#'
-#' Fallback used once \code{simulate_theta_draw()}'s reject-and-redraw attempts
-#' are exhausted. This mirrors \code{spcov_params()}'s own bounds so the result is
-#' guaranteed valid by construction. A clamped \code{range} of exactly 0 also
-#' forces \code{de} to 0, since a zero-range spatial term is a degenerate
-#' pure-nugget limit and leaving \code{de > 0} there risks division by zero in
-#' \code{exp(-d/range)}-style formulas.
-#'
-#' @inheritParams try_build_theta
-#'
-#' @return \code{list(spcov_params_b, randcov_params_b)}, always valid.
-#'
-#' @noRd
-clamp_theta_draw <- function(draw, spcov_type, spcov_names_free, randcov_names_free,
-                              spcov_params_full, randcov_params_full) {
-  spcov_params_new <- spcov_params_full
-  if (length(spcov_names_free)) {
-    spcov_params_new[spcov_names_free] <- draw[spcov_names_free]
-  }
-  randcov_params_new <- randcov_params_full
-  if (length(randcov_names_free)) {
-    randcov_params_new[randcov_names_free] <- draw[randcov_names_free]
-  }
-
-  if ("de" %in% names(spcov_params_new)) {
-    spcov_params_new["de"] <- max(0, spcov_params_new["de"])
-  }
-  if ("ie" %in% names(spcov_params_new)) {
-    spcov_params_new["ie"] <- max(0, spcov_params_new["ie"])
-  }
-  if ("range" %in% names(spcov_params_new) && !spcov_type %in% c("none", "ie")) {
-    spcov_params_new["range"] <- max(0, spcov_params_new["range"])
-    if (spcov_params_new["range"] == 0) {
-      spcov_params_new["de"] <- 0
-    }
-  }
-  if ("rotate" %in% names(spcov_params_new)) {
-    spcov_params_new["rotate"] <- min(max(spcov_params_new["rotate"], 0), pi)
-  }
-  if ("scale" %in% names(spcov_params_new)) {
-    spcov_params_new["scale"] <- min(max(spcov_params_new["scale"], 0), 1)
-  }
-  if ("extra" %in% names(spcov_params_new)) {
-    extra_val <- spcov_params_new["extra"]
-    if (spcov_type == "matern") {
-      extra_val <- min(max(extra_val, 0.2), 5)
-    } else if (spcov_type == "cauchy") {
-      extra_val <- max(extra_val, .Machine$double.eps)
-    } else if (spcov_type == "pexponential") {
-      extra_val <- min(max(extra_val, .Machine$double.eps), 2)
-    }
-    spcov_params_new["extra"] <- extra_val
-  }
-
-  spcov_params_b <- do.call(spcov_params, c(list(spcov_type = spcov_type), as.list(spcov_params_new)))
-
-  if (!is.null(randcov_params_new)) {
-    randcov_params_new <- pmax(0, randcov_params_new)
-    randcov_params_b <- do.call(randcov_params, as.list(randcov_params_new))
-  } else {
-    randcov_params_b <- NULL
-  }
-
-  list(spcov_params_b = spcov_params_b, randcov_params_b = randcov_params_b)
-}
-
 #' Simulate one valid draw of the free covariance parameters
 #'
 #' Reject-and-redraw up to \code{max_attempts} times (via
 #' \code{try_build_theta()}'s reuse of \code{spcov_params()}'s own
-#' validation); if every attempt is invalid, falls back to
-#' \code{clamp_theta_draw()} so this always returns a usable value.
+#' validation); if every attempt is invalid, use the fitted parameters.
 #'
 #' @inheritParams try_build_theta
 #' @param theta_hat_free A named numeric vector: the fitted values of the free
@@ -157,15 +89,15 @@ clamp_theta_draw <- function(draw, spcov_type, spcov_names_free, randcov_names_f
 #' @param vcov_theta_lowchol The lower-triangular Cholesky factor of
 #'   \code{theta_hat_free}'s covariance matrix.
 #' @param max_attempts The number of reject-and-redraw attempts before falling
-#'   back to clamping. The default is 50.
+#'   back to the fitted parameters. The default is 50.
 #'
-#' @return \code{list(spcov_params_b, randcov_params_b)}.
+#' @return \code{list(spcov_params_b, randcov_params_b, fallback)}, where
+#'   \code{fallback} indicates whether the fitted parameters were used.
 #'
 #' @noRd
 simulate_theta_draw <- function(theta_hat_free, vcov_theta_lowchol, spcov_type,
                                  spcov_names_free, randcov_names_free,
                                  spcov_params_full, randcov_params_full, max_attempts = 50) {
-  draw <- NULL
   for (attempt in seq_len(max_attempts)) {
     draw <- theta_hat_free + as.numeric(vcov_theta_lowchol %*% rnorm(length(theta_hat_free)))
     out <- try_build_theta(
@@ -173,13 +105,11 @@ simulate_theta_draw <- function(theta_hat_free, vcov_theta_lowchol, spcov_type,
       spcov_params_full, randcov_params_full
     )
     if (!is.null(out)) {
+      out$fallback <- FALSE
       return(out)
     }
   }
-  clamp_theta_draw(
-    draw, spcov_type, spcov_names_free, randcov_names_free,
-    spcov_params_full, randcov_params_full
-  )
+  list(spcov_params_b = spcov_params_full, randcov_params_b = randcov_params_full, fallback = TRUE)
 }
 
 #' Conditionally simulate \code{newdata}/beta draws while also propagating
@@ -260,12 +190,14 @@ get_conditional_covparams <- function(object, newdata, y, X, betahat_hat, vcov_t
     NULL
   }
 
+  n_fallback <- 0L
   for (b in seq_len(samples)) {
     theta_b <- simulate_theta_draw(
       theta_hat_free, vcov_theta_lowchol, spcov_type,
       spcov_names_free, randcov_names_free, spcov_params_full, randcov_params_full
     )
 
+    n_fallback <- n_fallback + isTRUE(theta_b$fallback)
     object_b <- object
     object_b$coefficients$spcov <- theta_b$spcov_params_b
     object_b$coefficients$randcov <- theta_b$randcov_params_b
@@ -322,6 +254,10 @@ get_conditional_covparams <- function(object, newdata, y, X, betahat_hat, vcov_t
     if (has_randcov) {
       new_randcov[, b] <- as.numeric(theta_b$randcov_params_b)
     }
+  }
+
+  if (n_fallback > 0) {
+    warning("In ", n_fallback, " of ", samples, " samples, no valid covariance parameter draw was found in 50 attempts, so the fitted covariance parameters were used. The covariance parameter estimates may be near a boundary of the parameter space.", call. = FALSE)
   }
 
   # "cov" mirrors vcov(object, type = "cov")'s own joint spcov+randcov

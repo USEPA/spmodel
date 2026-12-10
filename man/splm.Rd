@@ -151,11 +151,14 @@ If \code{local} is \code{TRUE}, defaults for \code{local} are chosen such
 that \code{local} is transformed into
 \code{list(size = 100, method = "kmeans", var_adjust = "theoretical", parallel = FALSE)}.}
 
-\item{range_constrain}{A logical that indicates whether the range should be constrainted to
-ehnance numerical stability. If \code{range_constrain = TRUE}, the range is bounded
+\item{range_constrain}{A logical that indicates whether the range should be constrained to
+enhance numerical stability. If \code{range_constrain = TRUE}, the range is bounded
 at the value that implies the effective range is 12 times the diagonal of the observed
 data's bounding box. If \code{range_constrain = FALSE}, then maximum possible range is unbounded.
-The default is \code{TRUE}.}
+The default is \code{TRUE}.
+Note that if \code{range_constrain = TRUE} and the value of \code{range} in \code{spcov_initial}
+has an effective range larger than the bound implied by \code{range_constrain = TRUE}, then \code{range_constrain} is set to
+\code{FALSE}.}
 
 \item{ddf}{The denominator degrees of freedom to be used for eventual hypothesis testing
 (e.g., \code{confint()}, \code{summary()}, or \code{tidy()} calls on the fitted model object).
